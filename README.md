@@ -27,7 +27,7 @@ curl -fsSL https://cdn.jsdelivr.net/gh/CilantroPU/Sing-Box-PU@main/install.sh | 
 ```sh
 curl -fsSL https://sb.shabby.skin/install.sh | sh
 ```
-## 若脚本无法运行运行以下命令添加ipv6 DNS
+## 若脚本无法运行可使用以下命令添加ipv6 DNS
 ```
 rm -f /etc/resolv.conf
 printf 'nameserver 2606:4700:4700::1111\nnameserver 2001:4860:4860::8888\n' > /etc/resolv.conf
