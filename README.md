@@ -27,9 +27,12 @@ curl -fsSL https://cdn.jsdelivr.net/gh/CilantroPU/Sing-Box-PU@main/install.sh | 
 ```sh
 curl -fsSL https://sb.shabby.skin/install.sh | sh
 ```
-
+## 若脚本无法运行运行以下命令添加ipv6 DNS
+```
+rm -f /etc/resolv.conf
+printf 'nameserver 2606:4700:4700::1111\nnameserver 2001:4860:4860::8888\n' > /etc/resolv.conf
 安装流程：
-
+```
 1. 选择 `1) 安装`
 2. 输入节点地址（机器的 IP 或域名，直接回车 = 自动检测公网地址）
 3. 完成。终端会打印 VLESS Reality 节点链接和 sing-box 客户端配置
