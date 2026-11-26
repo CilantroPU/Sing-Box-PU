@@ -1391,6 +1391,51 @@ do_accel_bbr() {
   fi
 }
 
+SKYLINE_PIN="v0.6.0"
+
+# 拉取 Skyline 最新两个版本 (GitHub API), 每行一个 tag; 失败返回空
+_skyline_versions() {
+  local _j _tags
+  _j=$(curl -fsSL -m 15 "https://api.github.com/repos/CYBERVERSE-Research/skyline-speeder/releases?per_page=2" 2>/dev/null) || return 1
+  if command -v jq >/dev/null 2>&1; then
+    _tags=$(printf '%s' "$_j" | jq -r '.[].tag_name' 2>/dev/null)
+  else
+    _tags=$(printf '%s' "$_j" | grep -o '"tag_name": *"[^"]*"' | sed 's/.*"tag_name": *"\([^"]*\)".*/\1/')
+  fi
+  case "$_tags" in
+    v[0-9]*) printf '%s\n' "$_tags" ;;
+    *) return 1 ;;
+  esac
+}
+
+# 选版本: 列出最新两个, 返回选中的 tag; 空表示取消
+skyline_pick_version() {
+  local _list _v1 _v2 _c
+  _list=$(_skyline_versions)
+  _v1=$(printf '%s' "$_list" | sed -n '1p')
+  _v2=$(printf '%s' "$_list" | sed -n '2p')
+  if [ -n "$_v1" ]; then
+    echo "请选择要安装的 Skyline 版本:" >&2
+    echo "  1) $_v1 (最新)" >&2
+    [ -n "$_v2" ] && echo "  2) $_v2" >&2
+    echo "  0) 退出" >&2
+  else
+    echo "拉取版本列表失败 (GitHub API 可能限流), 使用内置版本 $SKYLINE_PIN。" >&2
+    _v1="$SKYLINE_PIN"
+    echo "请选择要安装的 Skyline 版本:" >&2
+    echo "  1) $_v1 (内置版本)" >&2
+    echo "  0) 退出" >&2
+  fi
+  printf "输入选项 [1]: " >&2
+  read_tty _c
+  case "${_c:-1}" in
+    1) printf '%s' "$_v1" ;;
+    2) if [ -n "$_v2" ]; then printf '%s' "$_v2"; else printf '%s' "$_v1"; fi ;;
+    0) printf '' ;;
+    *) printf '%s' "$_v1" ;;
+  esac
+}
+
 do_accel_skyline() {
   echo "正在安装 eBPF 加速..."
   echo "提示: eBPF 为源码编译安装, 约需 1 - 3 分钟, 请耐心等待。"
@@ -1403,18 +1448,20 @@ do_accel_skyline() {
     return
   fi
   _skyline_ok() { [ "$(sysctl -n net.ipv4.tcp_congestion_control 2>/dev/null)" = "skyline_cc" ]; }
+  _ver=$(skyline_pick_version)
+  [ -n "$_ver" ] || { echo "已取消"; return; }
   if have_ipv4; then
-    _skyline_dl
+    _skyline_dl "$_ver"
   else
     # 纯 IPv6: GitHub 无 AAAA, 先走 NAT64 临时解析, 不通再开 usque 临时 WARP 通道
     echo "检测到纯 IPv6 网络, 先用 NAT64 通道拉取 GitHub..."
     gh64_on
-    _skyline_dl
+    _skyline_dl "$_ver"
     gh64_off
     if ! _skyline_ok; then
       echo "NAT64 通道未成功, 改用临时 WARP (usque) 通道重试..."
       if usque_begin; then
-        _skyline_dl
+        _skyline_dl "$_ver"
         usque_end
       else
         echo "usque 临时通道建立失败"
@@ -1429,10 +1476,20 @@ do_accel_skyline() {
 }
 
 _skyline_dl() {
+  local _rel="${1:-}" _args=""
+  [ -n "$_rel" ] && _args="--release $_rel"
   if command -v curl >/dev/null 2>&1 && command -v bash >/dev/null 2>&1; then
-    curl -fsSL https://raw.githubusercontent.com/CYBERVERSE-Research/skyline-speeder/main/scripts/bootstrap.sh | SKYLINE_FEEDBACK=no bash
+    if [ -n "$_args" ]; then
+      curl -fsSL https://raw.githubusercontent.com/CYBERVERSE-Research/skyline-speeder/main/scripts/bootstrap.sh | SKYLINE_FEEDBACK=no bash -s -- $_args
+    else
+      curl -fsSL https://raw.githubusercontent.com/CYBERVERSE-Research/skyline-speeder/main/scripts/bootstrap.sh | SKYLINE_FEEDBACK=no bash
+    fi
   elif command -v wget >/dev/null 2>&1; then
-    wget -qO- https://raw.githubusercontent.com/CYBERVERSE-Research/skyline-speeder/main/scripts/bootstrap.sh | SKYLINE_FEEDBACK=no sh
+    if [ -n "$_args" ]; then
+      wget -qO- https://raw.githubusercontent.com/CYBERVERSE-Research/skyline-speeder/main/scripts/bootstrap.sh | SKYLINE_FEEDBACK=no sh -s -- $_args
+    else
+      wget -qO- https://raw.githubusercontent.com/CYBERVERSE-Research/skyline-speeder/main/scripts/bootstrap.sh | SKYLINE_FEEDBACK=no sh
+    fi
   fi
 }
 
