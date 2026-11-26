@@ -14,7 +14,7 @@ CORE_TYPE_FILE="$INSTALL_DIR/core_type"
 BIN="/usr/local/bin/sing-box"
 SVC_NAME="sing-box-nodes"
 SNI="www.amazon.com"
-SB_VERSION="1.0.9"
+SB_VERSION="1.10.0"
 
 info() { printf '[+] %s\n' "$*"; }
 warn() { printf '[!] %s\n' "$*" >&2; }
@@ -1393,48 +1393,7 @@ do_accel_bbr() {
 
 SKYLINE_PIN="v0.6.0"
 
-# 拉取 Skyline 最新两个版本 (GitHub API), 每行一个 tag; 失败返回空
-_skyline_versions() {
-  local _j _tags
-  _j=$(curl -fsSL -m 15 "https://api.github.com/repos/CYBERVERSE-Research/skyline-speeder/releases?per_page=2" 2>/dev/null) || return 1
-  if command -v jq >/dev/null 2>&1; then
-    _tags=$(printf '%s' "$_j" | jq -r '.[].tag_name' 2>/dev/null)
-  else
-    _tags=$(printf '%s' "$_j" | grep -o '"tag_name": *"[^"]*"' | sed 's/.*"tag_name": *"\([^"]*\)".*/\1/')
-  fi
-  case "$_tags" in
-    v[0-9]*) printf '%s\n' "$_tags" ;;
-    *) return 1 ;;
-  esac
-}
-
-# 选版本: 列出最新两个, 返回选中的 tag; 空表示取消
-skyline_pick_version() {
-  local _list _v1 _v2 _c
-  _list=$(_skyline_versions)
-  _v1=$(printf '%s' "$_list" | sed -n '1p')
-  _v2=$(printf '%s' "$_list" | sed -n '2p')
-  if [ -n "$_v1" ]; then
-    echo "请选择要安装的 Skyline 版本:" >&2
-    echo "  1) $_v1 (最新)" >&2
-    [ -n "$_v2" ] && echo "  2) $_v2" >&2
-    echo "  0) 退出" >&2
-  else
-    echo "拉取版本列表失败 (GitHub API 可能限流), 使用内置版本 $SKYLINE_PIN。" >&2
-    _v1="$SKYLINE_PIN"
-    echo "请选择要安装的 Skyline 版本:" >&2
-    echo "  1) $_v1 (内置版本)" >&2
-    echo "  0) 退出" >&2
-  fi
-  printf "输入选项 [1]: " >&2
-  read_tty _c
-  case "${_c:-1}" in
-    1) printf '%s' "$_v1" ;;
-    2) if [ -n "$_v2" ]; then printf '%s' "$_v2"; else printf '%s' "$_v1"; fi ;;
-    0) printf '' ;;
-    *) printf '%s' "$_v1" ;;
-  esac
-}
+# Skyline 版本锁定: 不拉列表、不给选项, 直接装 SKYLINE_PIN (Otis 定; 新版本由他通知再升脚本)
 
 do_accel_skyline() {
   echo "正在安装 eBPF 加速..."
@@ -1448,8 +1407,7 @@ do_accel_skyline() {
     return
   fi
   _skyline_ok() { [ "$(sysctl -n net.ipv4.tcp_congestion_control 2>/dev/null)" = "skyline_cc" ]; }
-  _ver=$(skyline_pick_version)
-  [ -n "$_ver" ] || { echo "已取消"; return; }
+  _ver="$SKYLINE_PIN"
   if have_ipv4; then
     _skyline_dl "$_ver"
   else
