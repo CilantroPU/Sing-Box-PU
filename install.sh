@@ -1,5 +1,5 @@
 #!/bin/sh
-# sing-box 1.14.5 一键搭建脚本
+# sing-box 1.14.6 一键搭建脚本
 # 节点: VLESS Reality + Hysteria2 + TUIC + AnyTLS (自签证书)
 # 可选: Shadowsocks (aes-256-gcm), 跑完 4 节点后询问, 回车默认不装, 输入 y 安装
 # 兼容: Ubuntu / Debian / CentOS / Alpine / Arch 等 (systemd / OpenRC / 无 init)
@@ -8,7 +8,7 @@
 # 端口: 运行时逐个询问, 直接回车 = 随机端口
 set -e
 
-SINGBOX_VERSION="1.14.5"
+SINGBOX_VERSION="1.14.6"
 INSTALL_DIR="/opt/sing-box-nodes"
 CONF_DIR="$INSTALL_DIR/conf"
 BIN="/usr/local/bin/sing-box"
@@ -708,7 +708,7 @@ CORE_TYPE_FILE="$INSTALL_DIR/core_type"
 BIN="/usr/local/bin/sing-box"
 SVC_NAME="sing-box-nodes"
 SNI="www.amazon.com"
-SB_VERSION="1.10.0"
+SB_VERSION="1.10.2"
 
 info() { printf '[+] %s\n' "$*"; }
 warn() { printf '[!] %s\n' "$*" >&2; }
