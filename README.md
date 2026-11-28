@@ -106,6 +106,8 @@ sb
 - 本仓库的脚本（`install.sh`、`sb`、`build-slim.sh`）以 MIT 许可证开源，见 `LICENSE` 文件。
 - 仓库内分发的 sing-box 精简核心基于 [SagerNet/sing-box](https://github.com/SagerNet/sing-box/tree/v1.14.4) v1.14.4 官方源码、按 `build-slim.sh` 配方编译，遵循 GPL-3.0 许可证；usque 工具遵循其上游许可证。
 
+![访问量](https://visitor-badge.laobi.icu/badge?page_id=CilantroPU.Sing-Box-PU)
+
 ## 注意事项
 
 - 节点配置保存在 `/opt/sing-box-nodes/`，密码、UUID 等记录在同目录 `info.txt`，请自行备份
