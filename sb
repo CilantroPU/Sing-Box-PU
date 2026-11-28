@@ -14,7 +14,7 @@ CORE_TYPE_FILE="$INSTALL_DIR/core_type"
 BIN="/usr/local/bin/sing-box"
 SVC_NAME="sing-box-nodes"
 SNI="www.amazon.com"
-SB_VERSION="1.10.2"
+SB_VERSION="1.10.3"
 
 info() { printf '[+] %s\n' "$*"; }
 warn() { printf '[!] %s\n' "$*" >&2; }
@@ -296,7 +296,7 @@ _pname=$(proto_name "$_type")
 if [ "$_type" = "shadowsocks" ] && [ "$(jq -r '.method' "$_f")" = "2022-blake3-aes-256-gcm" ]; then
 _pname="Shadowsocks 2022"
 fi
-printf ' %s) %s (%s, 端口 %s)\n' "$_i" "$_tag" "$_pname" "$_port"
+printf ' \033[38;5;208m%s)\033[0m %s (%s, 端口 %s)\n' "$_i" "$_tag" "$_pname" "$_port"
 done
 }
 
@@ -770,15 +770,15 @@ do_add() {
 get_host
 echo ""
 echo "请选择要添加的协议:"
-echo " 1) TUIC"
-echo " 2) Naive"
-echo " 3) AnyTLS"
-echo " 4) Snell v6"
-echo " 5) Hysteria2"
-echo " 6) Shadowsocks"
-echo " 7) VLESS Reality"
-echo " 8) Direct (端口转发)"
-echo " 0) 退出"
+printf " \033[38;5;208m1)\033[0m TUIC\033[0m\n"
+printf " \033[38;5;208m2)\033[0m Naive\033[0m\n"
+printf " \033[38;5;208m3)\033[0m AnyTLS\033[0m\n"
+printf " \033[38;5;208m4)\033[0m Snell v6\033[0m\n"
+printf " \033[38;5;208m5)\033[0m Hysteria2\033[0m\n"
+printf " \033[38;5;208m6)\033[0m Shadowsocks\033[0m\n"
+printf " \033[38;5;208m7)\033[0m VLESS Reality\033[0m\n"
+printf " \033[38;5;208m8)\033[0m Direct (端口转发)\033[0m\n"
+printf " \033[38;5;205m0) 退出\033[0m\n"
 printf "请选择 [0-8]: "
 read_tty PICK
 case "$PICK" in
@@ -957,7 +957,7 @@ _n=$(node_count)
 echo ""
 echo "请选择要更改的节点:"
 list_nodes
-echo " 0) 退出"
+printf " \033[38;5;205m0) 退出\033[0m\n"
 printf "请选择 [0-%s]: " "$_n"
 read_tty PICK
 case "$PICK" in
@@ -973,12 +973,12 @@ echo ""
 echo "节点 $TAG ($(proto_name "$_type"), 端口 $_port), 请选择要更改的项:"
 case "$_type" in
 vless)
-echo " 1) 端口"
-echo " 2) UUID"
-echo " 3) Reality 密钥 (重新生成)"
-echo " 4) Short ID"
-echo " 5) SNI"
-echo " 0) 退出"
+printf " \033[38;5;208m1)\033[0m 端口\033[0m\n"
+printf " \033[38;5;208m2)\033[0m UUID\033[0m\n"
+printf " \033[38;5;208m3)\033[0m Reality 密钥 (重新生成)\033[0m\n"
+printf " \033[38;5;208m4)\033[0m Short ID\033[0m\n"
+printf " \033[38;5;208m5)\033[0m SNI\033[0m\n"
+printf " \033[38;5;205m0) 退出\033[0m\n"
 printf "请选择 [0-5]: "
 read_tty FIELD
 case "$FIELD" in
@@ -1011,9 +1011,9 @@ echo "$TAG Short ID 改为 $NEWSID" >> "$INSTALL_DIR/info.txt"
 esac
 ;;
 hysteria2)
-echo " 1) 端口"
-echo " 2) 密码"
-echo " 0) 退出"
+printf " \033[38;5;208m1)\033[0m 端口\033[0m\n"
+printf " \033[38;5;208m2)\033[0m 密码\033[0m\n"
+printf " \033[38;5;205m0) 退出\033[0m\n"
 printf "请选择 [0-2]: "
 read_tty FIELD
 case "$FIELD" in
@@ -1024,10 +1024,10 @@ case "$FIELD" in
 esac
 ;;
 tuic)
-echo " 1) 端口"
-echo " 2) UUID"
-echo " 3) 密码"
-echo " 0) 退出"
+printf " \033[38;5;208m1)\033[0m 端口\033[0m\n"
+printf " \033[38;5;208m2)\033[0m UUID\033[0m\n"
+printf " \033[38;5;208m3)\033[0m 密码\033[0m\n"
+printf " \033[38;5;205m0) 退出\033[0m\n"
 printf "请选择 [0-3]: "
 read_tty FIELD
 case "$FIELD" in
@@ -1039,9 +1039,9 @@ case "$FIELD" in
 esac
 ;;
 anytls)
-echo " 1) 端口"
-echo " 2) 密码"
-echo " 0) 退出"
+printf " \033[38;5;208m1)\033[0m 端口\033[0m\n"
+printf " \033[38;5;208m2)\033[0m 密码\033[0m\n"
+printf " \033[38;5;205m0) 退出\033[0m\n"
 printf "请选择 [0-2]: "
 read_tty FIELD
 case "$FIELD" in
@@ -1052,9 +1052,9 @@ case "$FIELD" in
 esac
 ;;
 naive)
-echo " 1) 端口"
-echo " 2) 密码"
-echo " 0) 退出"
+printf " \033[38;5;208m1)\033[0m 端口\033[0m\n"
+printf " \033[38;5;208m2)\033[0m 密码\033[0m\n"
+printf " \033[38;5;205m0) 退出\033[0m\n"
 printf "请选择 [0-2]: "
 read_tty FIELD
 case "$FIELD" in
@@ -1065,9 +1065,9 @@ case "$FIELD" in
 esac
 ;;
 shadowsocks)
-echo " 1) 端口"
-echo " 2) 密码"
-echo " 0) 退出"
+printf " \033[38;5;208m1)\033[0m 端口\033[0m\n"
+printf " \033[38;5;208m2)\033[0m 密码\033[0m\n"
+printf " \033[38;5;205m0) 退出\033[0m\n"
 printf "请选择 [0-2]: "
 read_tty FIELD
 case "$FIELD" in
@@ -1084,9 +1084,9 @@ fi
 esac
 ;;
 snell)
-echo " 1) 端口"
-echo " 2) PSK"
-echo " 0) 退出"
+printf " \033[38;5;208m1)\033[0m 端口\033[0m\n"
+printf " \033[38;5;208m2)\033[0m PSK\033[0m\n"
+printf " \033[38;5;205m0) 退出\033[0m\n"
 printf "请选择 [0-2]: "
 read_tty FIELD
 case "$FIELD" in
@@ -1097,10 +1097,10 @@ case "$FIELD" in
 esac
 ;;
 direct)
-echo " 1) 端口"
-echo " 2) 目标地址"
-echo " 3) 目标端口"
-echo " 0) 退出"
+printf " \033[38;5;208m1)\033[0m 端口\033[0m\n"
+printf " \033[38;5;208m2)\033[0m 目标地址\033[0m\n"
+printf " \033[38;5;208m3)\033[0m 目标端口\033[0m\n"
+printf " \033[38;5;205m0) 退出\033[0m\n"
 printf "请选择 [0-3]: "
 read_tty FIELD
 case "$FIELD" in
@@ -1133,7 +1133,7 @@ echo ""
 echo "请选择要查看的节点:"
 list_nodes
 echo " a) 查看全部"
-echo " 0) 退出"
+printf " \033[38;5;205m0) 退出\033[0m\n"
 printf "请选择 [0-%s / a]: " "$_n"
 read_tty PICK
 case "$PICK" in
@@ -1167,7 +1167,7 @@ fi
 echo ""
 echo "请选择要删除的节点:"
 list_nodes
-echo " 0) 退出"
+printf " \033[38;5;205m0) 退出\033[0m\n"
 printf "请选择 [0-%s]: " "$_n"
 read_tty PICK
 case "$PICK" in
@@ -1196,10 +1196,10 @@ echo "已删除 $TAG"
 do_manage() {
 echo ""
 echo "请选择操作:"
-echo " 1) 启动"
-echo " 2) 停止"
-echo " 3) 重启"
-echo " 0) 退出"
+printf " \033[38;5;208m1)\033[0m 启动\033[0m\n"
+printf " \033[38;5;208m2)\033[0m 停止\033[0m\n"
+printf " \033[38;5;208m3)\033[0m 重启\033[0m\n"
+printf " \033[38;5;205m0) 退出\033[0m\n"
 printf "请选择 [0-3]: "
 read_tty ACT
 case "$ACT" in
@@ -1217,16 +1217,16 @@ do_update_menu() {
   echo "请选择操作:"
   _cv=$(get_core_version)
   if [ -n "$_cv" ] && [ -n "$LATEST_CORE_VER" ] && ver_newer "$LATEST_CORE_VER" "$_cv"; then
-    printf "  1) 更新内核\033[32m（可更新）\033[0m\n"
+    printf "  \033[38;5;208m1)\033[0m 更新内核\033[38;5;39m（可更新 ⤴️）\033[0m\n"
   else
-    echo "  1) 更新内核"
+    printf "  \033[38;5;208m1)\033[0m 更新内核\033[0m\n"
   fi
   if [ -n "$LATEST_SB_VER" ] && ver_newer "$LATEST_SB_VER" "$SB_VERSION"; then
-    printf "  2) 更新脚本\033[32m（可更新）\033[0m\n"
+    printf "  \033[38;5;208m2)\033[0m 更新脚本\033[38;5;39m（可更新 ⤴️）\033[0m\n"
   else
-    echo "  2) 更新脚本"
+    printf "  \033[38;5;208m2)\033[0m 更新脚本\033[0m\n"
   fi
-  echo "  0) 退出"
+  printf "  \033[38;5;205m0) 退出\033[0m\n"
   printf "请选择 [0-2]: "
   read_tty UACT
   case "$UACT" in
@@ -1342,9 +1342,9 @@ echo "内核已更新到 v$NEW_VER"
 do_accel_menu() {
   echo ""
   echo "请选择加速:"
-  echo "  1) BBR"
-  echo "  2) eBPF"
-  echo "  0) 退出"
+  printf "  \033[38;5;208m1)\033[0m BBR\033[0m\n"
+  printf "  \033[38;5;208m2)\033[0m eBPF\033[0m\n"
+  printf "  \033[38;5;205m0) 退出\033[0m\n"
   printf "请选择 [0-2]: "
   read_tty AACT
   case "$AACT" in
@@ -1515,8 +1515,8 @@ jq -r '.dns.strategy // ""' "$INSTALL_DIR/config.json" 2>/dev/null
 
 egress_label() {
 case "$(egress_current)" in
-prefer_ipv4) printf '\033[32mIPv4 优先\033[0m\n';;
-prefer_ipv6) printf '\033[32mIPv6 优先\033[0m\n';;
+prefer_ipv4) printf '\033[38;5;46mIPv4 优先\033[0m\n';;
+prefer_ipv6) printf '\033[38;5;46mIPv6 优先\033[0m\n';;
 *) echo "未设置 (默认)";;
 esac
 }
@@ -1553,7 +1553,7 @@ blockcn_on() {
 }
 
 blockcn_label() {
-if blockcn_on; then printf '\033[32m开\033[0m\n'; else echo "关"; fi
+if blockcn_on; then printf '\033[38;5;39m开\033[0m\n'; else printf '\033[38;5;196m关\033[0m\n'; fi
 }
 
 set_block_cn() {
@@ -1578,10 +1578,10 @@ echo ""
 echo "当前出口: $(egress_label)"
 echo "屏蔽回国流量: $(blockcn_label)"
 echo "请选择:"
-echo "  1) IPv4 优先"
-echo "  2) IPv6 优先"
-echo "  3) 屏蔽回国流量"
-echo "  0) 退出"
+printf "  \033[38;5;208m1)\033[0m IPv4 优先\033[0m\n"
+printf "  \033[38;5;208m2)\033[0m IPv6 优先\033[0m\n"
+printf "  \033[38;5;208m3)\033[0m 屏蔽回国流量\033[0m\n"
+printf "  \033[38;5;205m0) 退出\033[0m\n"
 printf "请选择 [0-3]: "
 read_tty EACT
 case "$EACT" in
@@ -1622,38 +1622,38 @@ check_script_update() {
 # ---------- 菜单 ----------
 show_menu() {
 echo ""
-echo "========== 自用 sing-box 脚本 v$SB_VERSION =========="
+printf "\033[1;38;5;46m======\033[1;38;5;82m==== 自\033[1;38;5;118m用 sing-\033[1;38;5;226mbox 脚本 \033[1;38;5;220mv%s\033[1;38;5;208m ====\033[1;38;5;199m======\033[0m\n" "$SB_VERSION"
   echo ""
   _ver=$(get_core_version)
   [ -n "$_ver" ] || _ver="(未知)"
   _ctype=""
   [ -f "$CORE_TYPE_FILE" ] && _ctype=$(cat "$CORE_TYPE_FILE" 2>/dev/null)
   if [ "$_ctype" = "official" ]; then _ctname="原版"; else _ctname="精简"; fi
-  echo "核心：  Sing-Box $_ver $_ctname"
+  printf "核心：  \033[38;5;51mSing-Box %s %s\033[0m\n" "$_ver" "$_ctname"
   if svc_is_active; then
-    printf "状态：  \033[32mrunning\033[0m\n"
+    printf "状态：  \033[38;5;46mrunning\033[0m ✅\n"
   else
-    printf "状态：  \033[31mstopping\033[0m\n"
+    printf "状态：  \033[38;5;196mstopping\033[0m ❌\n"
   fi
   echo ""
-echo " 1) 添加配置"
-echo " 2) 更改配置"
-echo " 3) 查看配置"
-echo " 4) 删除配置"
-echo " 5) 运行管理"
+printf " \033[38;5;208m1)\033[0m \033[1m添加配置\033[0m\n"
+printf " \033[38;5;208m2)\033[0m \033[1m更改配置\033[0m\n"
+printf " \033[38;5;208m3)\033[0m \033[1m查看配置\033[0m\n"
+printf " \033[38;5;208m4)\033[0m \033[1m删除配置\033[0m\n"
+printf " \033[38;5;208m5)\033[0m \033[1m运行管理\033[0m\n"
 _upd=""
   if [ -n "$LATEST_SB_VER" ] && ver_newer "$LATEST_SB_VER" "$SB_VERSION"; then _upd=1; fi
   if [ "$_ver" != "(未知)" ] && [ -n "$LATEST_CORE_VER" ] && ver_newer "$LATEST_CORE_VER" "$_ver"; then _upd=1; fi
   if [ -n "$_upd" ]; then
-    printf " 6) 版本更新\033[32m（可更新）\033[0m\n"
+    printf " \033[38;5;208m6)\033[0m \033[1m版本更新\033[0m\033[38;5;39m（可更新 ⤴️）\033[0m\n"
   else
-    echo " 6) 版本更新"
+    printf " \033[38;5;208m6)\033[0m \033[1m版本更新\033[0m\n"
   fi
-echo " 7) 安装加速"
-echo " 8) 出口设置"
-echo " 9) 卸载脚本"
-echo "======================================"
-printf "请选择 [1-9]: "
+printf " \033[38;5;208m7)\033[0m \033[1m安装加速\033[0m\n"
+printf " \033[38;5;208m8)\033[0m \033[1m出口设置\033[0m\n"
+printf " \033[38;5;208m9)\033[0m \033[1m卸载脚本\033[0m\n"
+printf "\033[1;38;5;46m=======\033[1;38;5;82m=======\033[1;38;5;118m=======\033[1;38;5;226m=======\033[1;38;5;220m=======\033[1;38;5;208m=======\033[1;38;5;199m======\033[0m\n"
+printf "请选择 [\033[38;5;208m1\033[0m-\033[38;5;208m9\033[0m]: "
 read_tty CHOICE
 case "$CHOICE" in
 1) do_add;;
