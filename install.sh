@@ -609,6 +609,8 @@ mkdir -p "$CONF_DIR"
 write_frag_vless "vless-reality" "$PORT_VLESS" "$UUID_VLESS" "$PRIVATE_KEY" "$SHORT_ID"
 printf '%s' "$PUBLIC_KEY" > "$CONF_DIR/vless-reality.pub"
 assemble_config
+# Reality 实际 SNI 以碎片为准 (write_frag_vless 内随机抽取, 与固定 $SNI 可能不同; 输出链接须用实际值)
+REALITY_SNI=$(jq -r '.tls.server_name' "$CONF_DIR/vless-reality.json")
 
 # ---------- 重启服务 ----------
 restart_service() {
@@ -708,7 +710,7 @@ CORE_TYPE_FILE="$INSTALL_DIR/core_type"
 BIN="/usr/local/bin/sing-box"
 SVC_NAME="sing-box-nodes"
 SNI="www.amazon.com"
-SB_VERSION="1.10.3"
+SB_VERSION="1.10.4"
 
 info() { printf '[+] %s\n' "$*"; }
 warn() { printf '[!] %s\n' "$*" >&2; }
@@ -2374,7 +2376,7 @@ ln -sf /usr/local/bin/sb /usr/local/bin/sing-box-nodes 2>/dev/null || true
 {
   echo "sing-box $SINGBOX_VERSION 节点 (生成于 $(date '+%Y-%m-%d %H:%M:%S'))"
   echo "地址: $HOST"
-  echo "SNI: $SNI"
+  echo "SNI: $REALITY_SNI"
   echo ""
   echo "VLESS Reality: 端口 $PORT_VLESS, UUID $UUID_VLESS"
   echo "  PrivateKey: $PRIVATE_KEY"
@@ -2390,10 +2392,10 @@ chmod 600 "$INSTALL_DIR/info.txt"
 echo ""
 echo "==================== 搭建完成 ===================="
 echo "VLESS Reality:"
-echo "vless://${UUID_VLESS}@${HOST_B}:${PORT_VLESS}?encryption=none&flow=xtls-rprx-vision&security=reality&sni=${SNI}&fp=chrome&pbk=${PUBLIC_KEY}&sid=${SHORT_ID}&type=tcp#VLESS-Reality"
+echo "vless://${UUID_VLESS}@${HOST_B}:${PORT_VLESS}?encryption=none&flow=xtls-rprx-vision&security=reality&sni=${REALITY_SNI}&fp=chrome&pbk=${PUBLIC_KEY}&sid=${SHORT_ID}&type=tcp#VLESS-Reality"
 echo ""
 echo "sing-box 客户端格式:"
-jq -n --arg server "$HOST" --argjson port "$PORT_VLESS" --arg uuid "$UUID_VLESS" --arg sni "$SNI" --arg pub "$PUBLIC_KEY" --arg sid "$SHORT_ID" \
+jq -n --arg server "$HOST" --argjson port "$PORT_VLESS" --arg uuid "$UUID_VLESS" --arg sni "$REALITY_SNI" --arg pub "$PUBLIC_KEY" --arg sid "$SHORT_ID" \
 '{tag: "vless-reality", type: "vless", server: $server, server_port: $port, uuid: $uuid, packet_encoding: "xudp", flow: "xtls-rprx-vision", tls: {enabled: true, insecure: false, server_name: $sni, reality: {enabled: true, public_key: $pub, short_id: $sid}, utls: {enabled: true, fingerprint: "chrome"}}}' | sed 's/^/    /'
 echo ""
 echo "如需其他协议, 进管理菜单 1) 添加配置 (sb)"
