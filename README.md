@@ -27,14 +27,14 @@ curl -fsSL https://cdn.jsdelivr.net/gh/CilantroPU/Sing-Box-PU@main/install.sh | 
 ```sh
 curl -fsSL https://sb.shabby.skin/install.sh | sh
 ```
-## 若脚本无法运行可使用以下命令添加ipv6 DNS
+## 纯ipv6使用以下命令添加ipv6 DNS
 ```
 rm -f /etc/resolv.conf
 printf 'nameserver 2606:4700:4700::1111\nnameserver 2001:4860:4860::8888\n' > /etc/resolv.conf
 安装流程：
 ```
 1. 选择 `1) 安装`
-2. 输入节点地址（机器的 IP 或域名，直接回车 = 自动检测公网地址）
+2. 输入节点域名，直接回车 = 自动检测公网地址
 3. 完成。终端会打印 VLESS Reality 节点链接和 sing-box 客户端配置
 
 > 首次安装只装一条 VLESS Reality 节点。其他协议装完后运行 `sb`，在 `1) 添加配置` 里添加。
@@ -68,9 +68,9 @@ sb
 | 3 | AnyTLS | 自签证书 |
 | 4 | Snell v6 | 输出 Surge 配置行 |
 | 5 | Hysteria2 | QUIC，自签证书 |
-| 6 | Shadowsocks | 加密方式二选一：`aes-256-gcm`（默认）或 `2022-blake3-aes-256-gcm` |
-| 7 | VLESS Reality | 默认 `www.amazon.com` |(可更改)
-| 8 | Direct | 端口转发（TCP+UDP），把本机端口转发到任意目标地址:端口，无分享链接 |
+| 6 | Shadowsocks | 加密方式：`aes-256-gcm`（默认）或 `2022-blake3-aes-256-gcm` |
+| 7 | VLESS Reality | 默认SNI `www.amazon.com` (可更改)|
+| 8 | Direct | 端口转发（TCP+UDP），本机端口转发到任意目标地址:端口 |
 
 ## 纯 IPv6 支持
 
