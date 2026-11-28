@@ -1,5 +1,5 @@
 #!/bin/sh
-# sing-box 1.14.4 一键搭建脚本
+# sing-box 1.14.5 一键搭建脚本
 # 节点: VLESS Reality + Hysteria2 + TUIC + AnyTLS (自签证书)
 # 可选: Shadowsocks (aes-256-gcm), 跑完 4 节点后询问, 回车默认不装, 输入 y 安装
 # 兼容: Ubuntu / Debian / CentOS / Alpine / Arch 等 (systemd / OpenRC / 无 init)
@@ -8,7 +8,7 @@
 # 端口: 运行时逐个询问, 直接回车 = 随机端口
 set -e
 
-SINGBOX_VERSION="1.14.4"
+SINGBOX_VERSION="1.14.5"
 INSTALL_DIR="/opt/sing-box-nodes"
 CONF_DIR="$INSTALL_DIR/conf"
 BIN="/usr/local/bin/sing-box"
@@ -694,7 +694,7 @@ info "安装管理脚本: /usr/local/bin/sb"
 cat > /usr/local/bin/sb <<'SB_EOF'
 #!/bin/sh
 # sing-box 节点管理脚本 (sb)
-# 菜单: 1) 添加配置 2) 更改配置 3) 查看配置 4) 删除配置 5) 运行管理 6) 版本更新 (更新内核/更新脚本) 7) 安装加速 (BBR/eBPF) 8) 出口设置 (IPv4/IPv6 优先/屏蔽国内) 9) 卸载脚本
+# 菜单: 1) 添加配置 2) 更改配置 3) 查看配置 4) 删除配置 5) 运行管理 6) 版本更新 (更新内核/更新脚本) 7) 安装加速 (BBR/eBPF) 8) 出口设置 (IPv4/IPv6 优先/屏蔽回国流量) 9) 卸载脚本
 # 支持的协议 (7 种): VLESS Reality / Hysteria2 / TUIC / AnyTLS / Shadowsocks(aes-256-gcm/2022-blake3-aes-256-gcm) / Snell v6 / Direct(端口转发, TCP+UDP)
 # 用法: sb (无参数出菜单)
 set -e
@@ -2223,7 +2223,7 @@ restart_service_wait || echo "警告: 服务重启后未确认稳定运行, 请�
 echo "已切换, 当前出口: $(egress_label)"
 }
 
-# 屏蔽国内: 规则集随仓库分发 (rules/*.srs), 装到 $RULES_DIR 本地引用,
+# 屏蔽回国流量: 规则集随仓库分发 (rules/*.srs), 装到 $RULES_DIR 本地引用,
 # 不用远程 rule-set, 启动不依赖外网。缺失时按主源->反代->jsDelivr 补下载。
 ensure_rules() {
 mkdir -p "$RULES_DIR" || return 1
@@ -2253,28 +2253,28 @@ if blockcn_on; then printf '\033[32m开\033[0m\n'; else echo "关"; fi
 set_block_cn() {
 if [ "$1" = "on" ]; then
 echo "正在准备国内规则集..."
-ensure_rules || { echo "规则集下载失败, 未开启屏蔽国内"; return; }
-printf 'on\n' > "$BLOCKCN_FILE" || die "写入屏蔽国内开关失败"
+ensure_rules || { echo "规则集下载失败, 未开启屏蔽回国流量"; return; }
+printf 'on\n' > "$BLOCKCN_FILE" || die "写入屏蔽回国流量开关失败"
 else
 rm -f "$BLOCKCN_FILE"
 fi
 assemble_config
 restart_service_wait || echo "警告: 服务重启后未确认稳定运行, 请到运行管理里检查"
 if [ "$1" = "on" ]; then
-echo "屏蔽国内已开启: 去往中国大陆的连接 (域名/IP) 将被拒绝"
+echo "屏蔽回国流量已开启: 去往中国大陆的连接 (域名/IP) 将被拒绝"
 else
-echo "屏蔽国内已关闭"
+echo "屏蔽回国流量已关闭"
 fi
 }
 
 do_egress_menu() {
 echo ""
 echo "当前出口: $(egress_label)"
-echo "屏蔽国内: $(blockcn_label)"
+echo "屏蔽回国流量: $(blockcn_label)"
 echo "请选择:"
 echo "  1) IPv4 优先"
 echo "  2) IPv6 优先"
-echo "  3) 屏蔽国内 开/关"
+echo "  3) 屏蔽回国流量"
 echo "  0) 退出"
 printf "请选择 [0-3]: "
 read_tty EACT
@@ -2365,6 +2365,7 @@ esac
 
 check_script_update
 show_menu
+
 SB_EOF
 chmod +x /usr/local/bin/sb
 ln -sf /usr/local/bin/sb /usr/local/bin/sing-box-nodes 2>/dev/null || true
