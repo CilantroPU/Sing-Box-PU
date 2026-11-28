@@ -14,7 +14,7 @@ CORE_TYPE_FILE="$INSTALL_DIR/core_type"
 BIN="/usr/local/bin/sing-box"
 SVC_NAME="sing-box-nodes"
 SNI="www.amazon.com"
-SB_VERSION="1.10.4"
+SB_VERSION="1.10.5"
 
 info() { printf '[+] %s\n' "$*"; }
 warn() { printf '[!] %s\n' "$*" >&2; }
@@ -634,42 +634,42 @@ _pub=""
 [ -z "$_pub" ] && _pub=$(grep "^VLESS Reality:.*PublicKey: " "$INSTALL_DIR/info.txt" 2>/dev/null | sed 's/.*PublicKey: *//' | head -1)
 [ -n "$_pub" ] || { echo "[$1] VLESS Reality: 缺少公钥, 无法生成客户端格式"; return; }
 jq -n --arg tag "$1" --arg server "$HOST" --argjson port "$_port" --arg uuid "$_uuid" --arg sni "$_sni" --arg pub "$_pub" --arg sid "$_sid" \
-'{tag: $tag, type: "vless", server: $server, server_port: $port, uuid: $uuid, packet_encoding: "xudp", flow: "xtls-rprx-vision", tls: {enabled: true, insecure: false, server_name: $sni, reality: {enabled: true, public_key: $pub, short_id: $sid}, utls: {enabled: true, fingerprint: "chrome"}}}' | sed 's/^/    /'
+'{tag: $tag, type: "vless", server: $server, server_port: $port, uuid: $uuid, packet_encoding: "xudp", flow: "xtls-rprx-vision", tls: {enabled: true, insecure: false, server_name: $sni, reality: {enabled: true, public_key: $pub, short_id: $sid}, utls: {enabled: true, fingerprint: "chrome"}}}' | sed 's/^/    /; $s/$/,/'
 ;;
 hysteria2)
 _pass=$(jq -r '.users[0].password' "$_f")
 jq -n --arg tag "$1" --arg server "$HOST" --argjson port "$_port" --arg pass "$_pass" --arg sni "$SNI" \
-'{tag: $tag, type: "hysteria2", server: $server, server_port: $port, password: $pass, tls: {enabled: true, server_name: $sni, insecure: true, alpn: ["h3"]}}' | sed 's/^/    /'
+'{tag: $tag, type: "hysteria2", server: $server, server_port: $port, password: $pass, tls: {enabled: true, server_name: $sni, insecure: true, alpn: ["h3"]}}' | sed 's/^/    /; $s/$/,/'
 ;;
 tuic)
 _uuid=$(jq -r '.users[0].uuid' "$_f")
 _pass=$(jq -r '.users[0].password' "$_f")
 jq -n --arg tag "$1" --arg server "$HOST" --argjson port "$_port" --arg uuid "$_uuid" --arg pass "$_pass" --arg sni "$SNI" \
-'{tag: $tag, type: "tuic", server: $server, server_port: $port, uuid: $uuid, password: $pass, tls: {enabled: true, server_name: $sni, alpn: ["h3"], insecure: true}}' | sed 's/^/    /'
+'{tag: $tag, type: "tuic", server: $server, server_port: $port, uuid: $uuid, password: $pass, tls: {enabled: true, server_name: $sni, alpn: ["h3"], insecure: true}}' | sed 's/^/    /; $s/$/,/'
 ;;
 anytls)
 _pass=$(jq -r '.users[0].password' "$_f")
 jq -n --arg tag "$1" --arg server "$HOST" --argjson port "$_port" --arg pass "$_pass" --arg sni "$SNI" \
-'{tag: $tag, type: "anytls", server: $server, server_port: $port, password: $pass, tls: {enabled: true, server_name: $sni, insecure: true}}' | sed 's/^/    /'
+'{tag: $tag, type: "anytls", server: $server, server_port: $port, password: $pass, tls: {enabled: true, server_name: $sni, insecure: true}}' | sed 's/^/    /; $s/$/,/'
 ;;
 naive)
 _nuser=$(jq -r '.users[0].username' "$_f")
 _pass=$(jq -r '.users[0].password' "$_f")
 _ndomain=$(jq -r '.tls.server_name' "$_f")
 jq -n --arg tag "$1" --arg server "$_ndomain" --argjson port "$_port" --arg user "$_nuser" --arg pass "$_pass" --arg sni "$_ndomain" \
-'{tag: $tag, type: "naive", server: $server, server_port: $port, username: $user, password: $pass, tls: {enabled: true, server_name: $sni}}' | sed 's/^/    /'
+'{tag: $tag, type: "naive", server: $server, server_port: $port, username: $user, password: $pass, tls: {enabled: true, server_name: $sni}}' | sed 's/^/    /; $s/$/,/'
 ;;
 shadowsocks)
 _method=$(jq -r '.method' "$_f")
 _pass=$(jq -r '.password' "$_f")
 jq -n --arg tag "$1" --arg server "$HOST" --argjson port "$_port" --arg method "$_method" --arg pass "$_pass" \
-'{tag: $tag, type: "shadowsocks", server: $server, server_port: $port, method: $method, password: $pass}' | sed 's/^/    /'
+'{tag: $tag, type: "shadowsocks", server: $server, server_port: $port, method: $method, password: $pass}' | sed 's/^/    /; $s/$/,/'
 ;;
 snell)
 _psk=$(jq -r '.psk' "$_f")
 _mode=$(jq -r '.mode // "default"' "$_f")
 jq -n --arg tag "$1" --arg server "$HOST" --argjson port "$_port" --arg psk "$_psk" --arg mode "$_mode" \
-'{tag: $tag, type: "snell", server: $server, server_port: $port, version: 6, psk: $psk, mode: $mode}' | sed 's/^/    /'
+'{tag: $tag, type: "snell", server: $server, server_port: $port, version: 6, psk: $psk, mode: $mode}' | sed 's/^/    /; $s/$/,/'
 ;;
 esac
 }
@@ -1199,16 +1199,60 @@ echo "请选择操作:"
 printf " \033[38;5;208m1)\033[0m 启动\033[0m\n"
 printf " \033[38;5;208m2)\033[0m 停止\033[0m\n"
 printf " \033[38;5;208m3)\033[0m 重启\033[0m\n"
+printf " \033[38;5;208m4)\033[0m 切换核心\033[0m\n"
 printf " \033[38;5;205m0) 退出\033[0m\n"
-printf "请选择 [0-3]: "
+printf "请选择 [0-4]: "
 read_tty ACT
 case "$ACT" in
 1) start_service;;
 2) stop_service;;
 3) restart_service; echo "服务已重启";;
+4) do_switch_core;;
 0) return;;
 *) echo "无效选择"; return;;
 esac
+}
+
+# ---------- 5) 切换核心 (运行管理子菜单) ----------
+do_switch_core() {
+_cur=$(get_core_type)
+if [ "$_cur" = "official" ]; then _curname="原版"; else _curname="精简"; fi
+_curver=$(get_core_version)
+[ -n "$_curver" ] || _curver="(未知)"
+echo ""
+echo "当前核心: $_curname v$_curver"
+echo "请选择操作:"
+printf "  \033[38;5;208m1)\033[0m 精简核心\033[0m\n"
+printf "  \033[38;5;208m2)\033[0m 原版核心\033[0m\n"
+printf "  \033[38;5;205m0) 退出\033[0m\n"
+printf "请选择 [0-2]: "
+read_tty SACT
+case "$SACT" in
+1) _target="slim"; _targetname="精简";;
+2) _target="official"; _targetname="原版";;
+0) return;;
+*) echo "无效选择"; return;;
+esac
+if [ "$_target" = "$_cur" ]; then
+echo "当前核心已经是$_targetname,无需切换"
+return
+fi
+fetch_latest_core_ver || { echo "获取最新版本失败"; return; }
+echo "将切换到$_targetname核心 v$LATEST (当前: $_curname v$_curver)"
+printf "确认切换? [Y/n] (回车默认切换): "
+read_tty SANS
+case "$SANS" in
+n|N) echo "已取消"; return;;
+esac
+download_core_binary "$_target" "$LATEST"
+stop_service
+cp -f "$NEWBIN" "$BIN"
+chmod +x "$BIN"
+printf '%s\n' "$_target" > "$CORE_TYPE_FILE"
+rm -rf "$TMPD"
+restart_service
+NEW_VER=$(get_core_version)
+echo "核心已切换到 v$NEW_VER ($_targetname)"
 }
 
 # ---------- 6) 更新 (二级菜单) ----------
@@ -1217,12 +1261,12 @@ do_update_menu() {
   echo "请选择操作:"
   _cv=$(get_core_version)
   if [ -n "$_cv" ] && [ -n "$LATEST_CORE_VER" ] && ver_newer "$LATEST_CORE_VER" "$_cv"; then
-    printf "  \033[38;5;208m1)\033[0m 更新内核\033[38;5;39m（可更新 ⤴️）\033[0m\n"
+    printf "  \033[38;5;208m1)\033[0m 更新内核\033[38;5;39m（可更新）⤴️\033[0m\n"
   else
     printf "  \033[38;5;208m1)\033[0m 更新内核\033[0m\n"
   fi
   if [ -n "$LATEST_SB_VER" ] && ver_newer "$LATEST_SB_VER" "$SB_VERSION"; then
-    printf "  \033[38;5;208m2)\033[0m 更新脚本\033[38;5;39m（可更新 ⤴️）\033[0m\n"
+    printf "  \033[38;5;208m2)\033[0m 更新脚本\033[38;5;39m（可更新）⤴️\033[0m\n"
   else
     printf "  \033[38;5;208m2)\033[0m 更新脚本\033[0m\n"
   fi
@@ -1268,30 +1312,25 @@ get_core_version() {
 "$BIN" version 2>/dev/null | head -n1 | awk '{print $3}' | sed 's/^v//'
 }
 
-do_update_core() {
-CUR_VER=$(get_core_version)
-[ -n "$CUR_VER" ] || CUR_VER="(未知)"
-echo ""
-echo "当前内核版本: v$CUR_VER"
-printf "是否更新内核? [Y/n] (回车默认更新): "
-read_tty ANS
-case "$ANS" in
-n|N) echo "已退出"; exit 0;;
-esac
-# 核心类型沿用安装时的选择 (精简版/官方版本), 记录在 core_type 文件; 无记录默认精简版
-_ctype=""
-[ -f "$CORE_TYPE_FILE" ] && _ctype=$(cat "$CORE_TYPE_FILE" 2>/dev/null)
-case "$_ctype" in official|slim) ;; *) _ctype="slim" ;; esac
-# 精简版核心主源为 GitHub 仓库 (core/ 目录), sb.shabby.skin 反代与 jsDelivr 为双栈兜底; 版本以仓库清单为准
+# 取仓库最新核心版本号 (raw -> sb.shabby.skin -> jsDelivr), 存入 LATEST, 失败返回 1
+fetch_latest_core_ver() {
 LATEST=$(curl -fsSL --max-time 15 "https://raw.githubusercontent.com/CilantroPU/Sing-Box-PU/main/core/latest.txt" 2>/dev/null | tr -d ' \r\n')
 [ -n "$LATEST" ] || LATEST=$(curl -fsSL --max-time 15 "https://sb.shabby.skin/core/latest.txt" 2>/dev/null | tr -d ' \r\n')
 [ -n "$LATEST" ] || LATEST=$(curl -fsSL --max-time 15 "https://cdn.jsdelivr.net/gh/CilantroPU/Sing-Box-PU@main/core/latest.txt" 2>/dev/null | tr -d ' \r\n')
-[ -n "$LATEST" ] || die "获取最新版本失败"
-if [ "$_ctype" = "official" ]; then echo "最新版本: v$LATEST (官方版本)"; else echo "精简版最新版本: v$LATEST"; fi
-if [ "$LATEST" = "$CUR_VER" ]; then
-echo "已是最新版本, 无需更新"
-return
-fi
+[ -n "$LATEST" ]
+}
+
+# 读当前核心类型 (core_type 文件; 无记录/非法值默认 slim), 输出 slim 或 official
+get_core_type() {
+_ctype=""
+[ -f "$CORE_TYPE_FILE" ] && _ctype=$(cat "$CORE_TYPE_FILE" 2>/dev/null)
+case "$_ctype" in official) echo "official";; *) echo "slim";; esac
+}
+
+# 下载并校验指定类型/版本的核心; 成功后新二进制路径存入 NEWBIN、临时目录存入 TMPD (调用方替换后 rm -rf "$TMPD"); 失败 die, 旧内核不动
+download_core_binary() {
+_ctype="$1"
+LATEST="$2"
 case $(uname -m) in
 x86_64|amd64) ARCH="amd64";;
 aarch64|arm64|armv8*) ARCH="arm64";;
@@ -1327,9 +1366,31 @@ tar -xzf "$TARBALL" -C "$TMPD" || { rm -rf "$TMPD"; die "解压失败, 已保留
 NEWBIN=$(find "$TMPD" -name "sing-box" -type f | head -1)
 [ -n "$NEWBIN" ] || { rm -rf "$TMPD"; die "未找到新内核文件, 已保留旧内核"; }
 fi
-# 先验新内核能跑、配置能过, 再替换
+# 先验新内核能跑、配置能过, 再交给调用方替换
 "$NEWBIN" version >/dev/null 2>&1 || { rm -rf "$TMPD"; die "新内核无法运行, 已保留旧内核"; }
 "$NEWBIN" check -c "$INSTALL_DIR/config.json" || { rm -rf "$TMPD"; die "新内核校验配置失败, 已保留旧内核"; }
+}
+
+do_update_core() {
+CUR_VER=$(get_core_version)
+[ -n "$CUR_VER" ] || CUR_VER="(未知)"
+echo ""
+echo "当前内核版本: v$CUR_VER"
+printf "是否更新内核? [Y/n] (回车默认更新): "
+read_tty ANS
+case "$ANS" in
+n|N) echo "已退出"; exit 0;;
+esac
+# 核心类型沿用安装时的选择 (精简版/官方版本), 记录在 core_type 文件; 无记录默认精简版
+_ctype=$(get_core_type)
+# 精简版核心主源为 GitHub 仓库 (core/ 目录), sb.shabby.skin 反代与 jsDelivr 为双栈兜底; 版本以仓库清单为准
+fetch_latest_core_ver || die "获取最新版本失败"
+if [ "$_ctype" = "official" ]; then echo "最新版本: v$LATEST (官方版本)"; else echo "精简版最新版本: v$LATEST"; fi
+if [ "$LATEST" = "$CUR_VER" ]; then
+echo "已是最新版本, 无需更新"
+return
+fi
+download_core_binary "$_ctype" "$LATEST"
 cp -f "$NEWBIN" "$BIN"
 chmod +x "$BIN"
 rm -rf "$TMPD"
@@ -1645,7 +1706,7 @@ _upd=""
   if [ -n "$LATEST_SB_VER" ] && ver_newer "$LATEST_SB_VER" "$SB_VERSION"; then _upd=1; fi
   if [ "$_ver" != "(未知)" ] && [ -n "$LATEST_CORE_VER" ] && ver_newer "$LATEST_CORE_VER" "$_ver"; then _upd=1; fi
   if [ -n "$_upd" ]; then
-    printf " \033[38;5;208m6)\033[0m \033[1m版本更新\033[0m\033[38;5;39m（可更新 ⤴️）\033[0m\n"
+    printf " \033[38;5;208m6)\033[0m \033[1m版本更新\033[0m\033[38;5;39m（可更新）⤴️\033[0m\n"
   else
     printf " \033[38;5;208m6)\033[0m \033[1m版本更新\033[0m\n"
   fi
