@@ -1,5 +1,5 @@
 #!/bin/sh
-# sing-box 1.14.6 一键搭建脚本
+# sing-box 1.14.7 一键搭建脚本
 # 节点: VLESS Reality + Hysteria2 + TUIC + AnyTLS (自签证书)
 # 可选: Shadowsocks (aes-256-gcm), 跑完 4 节点后询问, 回车默认不装, 输入 y 安装
 # 兼容: Ubuntu / Debian / CentOS / Alpine / Arch 等 (systemd / OpenRC / 无 init)
@@ -8,7 +8,7 @@
 # 端口: 运行时逐个询问, 直接回车 = 随机端口
 set -e
 
-SINGBOX_VERSION="1.14.6"
+SINGBOX_VERSION="1.14.7"
 INSTALL_DIR="/opt/sing-box-nodes"
 CONF_DIR="$INSTALL_DIR/conf"
 BIN="/usr/local/bin/sing-box"
