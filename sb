@@ -1,7 +1,7 @@
 #!/bin/sh
 # sing-box 节点管理脚本 (sb)
 # 菜单: 1) 添加配置 2) 更改配置 3) 查看配置 4) 删除配置 5) 运行管理 6) 版本更新 (更新内核/更新脚本) 7) 安装加速 (BBR/eBPF) 8) 出口设置 (IPv4/IPv6 优先/屏蔽回国流量) 9) 卸载脚本
-# 支持的协议 (7 种): VLESS Reality / Hysteria2 / TUIC / AnyTLS / Shadowsocks(aes-256-gcm/2022-blake3-aes-256-gcm) / Snell v6 / Direct(端口转发, TCP+UDP)
+# 支持的协议 (9 种): TUIC / Naive / AnyTLS / Socks 5 / Snell v6 / Hysteria2 / Shadowsocks(aes-256-gcm/2022-blake3-aes-256-gcm) / VLESS Reality / Direct(端口转发, TCP+UDP)
 # 用法: sb (无参数出菜单)
 set -e
 
@@ -14,7 +14,7 @@ CORE_TYPE_FILE="$INSTALL_DIR/core_type"
 BIN="/usr/local/bin/sing-box"
 SVC_NAME="sing-box-nodes"
 SNI="www.amazon.com"
-SB_VERSION="1.10.5"
+SB_VERSION="1.10.6"
 
 info() { printf '[+] %s\n' "$*"; }
 warn() { printf '[!] %s\n' "$*" >&2; }
@@ -277,6 +277,7 @@ hysteria2) echo "Hysteria2";;
 tuic) echo "TUIC";;
 naive) echo "Naive";;
 anytls) echo "AnyTLS";;
+socks) echo "Socks 5";;
 shadowsocks) echo "Shadowsocks";;
 snell) echo "Snell v6";;
 direct) echo "Direct";;
@@ -488,6 +489,19 @@ cat > "$CONF_DIR/$1.json" <<EOF
 EOF
 }
 
+write_frag_socks() {
+# $1=tag $2=port $3=username $4=password
+cat > "$CONF_DIR/$1.json" <<EOF
+{
+"type": "socks",
+"tag": "$1",
+"listen": "::",
+"listen_port": $2,
+"users": [{ "username": "$3", "password": "$4"}]
+}
+EOF
+}
+
 write_frag_ss() {
 # $1=tag $2=port $3=password $4=method (aes-256-gcm 或 2022-blake3-aes-256-gcm)
 cat > "$CONF_DIR/$1.json" <<EOF
@@ -592,6 +606,11 @@ anytls)
 _pass=$(jq -r '.users[0].password' "$_f")
 echo "anytls://${_pass}@${HOST_B}:${_port}?insecure=1&sni=${SNI}#$1"
 ;;
+socks)
+_suser=$(jq -r '.users[0].username' "$_f")
+_pass=$(jq -r '.users[0].password' "$_f")
+echo "socks5://${_suser}:${_pass}@${HOST_B}:${_port}#$1"
+;;
 shadowsocks)
 _method=$(jq -r '.method' "$_f")
 _pass=$(jq -r '.password' "$_f")
@@ -652,6 +671,12 @@ _pass=$(jq -r '.users[0].password' "$_f")
 jq -n --arg tag "$1" --arg server "$HOST" --argjson port "$_port" --arg pass "$_pass" --arg sni "$SNI" \
 '{tag: $tag, type: "anytls", server: $server, server_port: $port, password: $pass, tls: {enabled: true, server_name: $sni, insecure: true}}' | sed 's/^/    /; $s/$/,/'
 ;;
+socks)
+_suser=$(jq -r '.users[0].username' "$_f")
+_pass=$(jq -r '.users[0].password' "$_f")
+jq -n --arg tag "$1" --arg server "$HOST" --argjson port "$_port" --arg user "$_suser" --arg pass "$_pass" \
+'{tag: $tag, type: "socks", server: $server, server_port: $port, version: "5", username: $user, password: $pass}' | sed 's/^/    /; $s/$/,/'
+;;
 naive)
 _nuser=$(jq -r '.users[0].username' "$_f")
 _pass=$(jq -r '.users[0].password' "$_f")
@@ -678,7 +703,7 @@ print_all_links() {
 # 按固定协议顺序打印全部节点, 排版与首次安装一致 (标签+空行+分隔线)
 echo ""
 echo "==================== 全部节点 ===================="
-for _type in vless hysteria2 tuic naive anytls shadowsocks snell direct; do
+for _type in vless hysteria2 tuic naive anytls socks shadowsocks snell direct; do
 for _f in "$CONF_DIR"/*.json; do
 [ -f "$_f" ] || continue
 [ "$(jq -r '.type' "$_f")" = "$_type" ] || continue
@@ -773,23 +798,25 @@ echo "请选择要添加的协议:"
 printf " \033[38;5;208m1)\033[0m TUIC\033[0m\n"
 printf " \033[38;5;208m2)\033[0m Naive\033[0m\n"
 printf " \033[38;5;208m3)\033[0m AnyTLS\033[0m\n"
-printf " \033[38;5;208m4)\033[0m Snell v6\033[0m\n"
-printf " \033[38;5;208m5)\033[0m Hysteria2\033[0m\n"
-printf " \033[38;5;208m6)\033[0m Shadowsocks\033[0m\n"
-printf " \033[38;5;208m7)\033[0m VLESS Reality\033[0m\n"
-printf " \033[38;5;208m8)\033[0m Direct (端口转发)\033[0m\n"
+printf " \033[38;5;208m4)\033[0m Socks 5\033[0m\n"
+printf " \033[38;5;208m5)\033[0m Snell v6\033[0m\n"
+printf " \033[38;5;208m6)\033[0m Hysteria2\033[0m\n"
+printf " \033[38;5;208m7)\033[0m Shadowsocks\033[0m\n"
+printf " \033[38;5;208m8)\033[0m VLESS Reality\033[0m\n"
+printf " \033[38;5;208m9)\033[0m Direct (端口转发)\033[0m\n"
 printf " \033[38;5;205m0) 退出\033[0m\n"
-printf "请选择 [0-8]: "
+printf "请选择 [0-9]: "
 read_tty PICK
 case "$PICK" in
 1) PROTO="tuic"; BASE_TAG="tuic";;
 2) PROTO="naive"; BASE_TAG="naive";;
 3) PROTO="anytls"; BASE_TAG="anytls";;
-4) PROTO="snell"; BASE_TAG="snell";;
-5) PROTO="hy2"; BASE_TAG="hy2";;
-6) PROTO="ss"; BASE_TAG="ss";;
-7) PROTO="vless"; BASE_TAG="vless-reality";;
-8) PROTO="direct"; BASE_TAG="direct";;
+4) PROTO="socks"; BASE_TAG="socks";;
+5) PROTO="snell"; BASE_TAG="snell";;
+6) PROTO="hy2"; BASE_TAG="hy2";;
+7) PROTO="ss"; BASE_TAG="ss";;
+8) PROTO="vless"; BASE_TAG="vless-reality";;
+9) PROTO="direct"; BASE_TAG="direct";;
 0) return;;
 *) echo "无效选择"; return;;
 esac
@@ -824,6 +851,7 @@ vless) PORT=$(ask_port "VLESS Reality");;
 hy2) PORT=$(ask_port "Hysteria2");;
 tuic) PORT=$(ask_port "TUIC");;
 anytls) PORT=$(ask_port "AnyTLS");;
+socks) PORT=$(ask_port "Socks 5");;
 naive) PORT=$(ask_port "Naive");;
 ss) PORT=$(ask_port "Shadowsocks");;
 snell) PORT=$(ask_port "Snell");;
@@ -869,6 +897,12 @@ anytls)
 PASS=$(openssl rand -hex 12)
 write_frag_anytls "$TAG" "$PORT" "$PASS"
 echo "AnyTLS: 端口 $PORT, 密码 $PASS" >> "$INSTALL_DIR/info.txt"
+;;
+socks)
+SUSER=$(openssl rand -hex 4)
+PASS=$(openssl rand -hex 12)
+write_frag_socks "$TAG" "$PORT" "$SUSER" "$PASS"
+echo "Socks 5: 端口 $PORT, 用户名 $SUSER, 密码 $PASS" >> "$INSTALL_DIR/info.txt"
 ;;
 ss)
 printf "加密方式 (直接回车=aes-256-gcm, 输入任意字符=2022-blake3-aes-256-gcm): "
@@ -1039,6 +1073,19 @@ case "$FIELD" in
 esac
 ;;
 anytls)
+printf " \033[38;5;208m1)\033[0m 端口\033[0m\n"
+printf " \033[38;5;208m2)\033[0m 密码\033[0m\n"
+printf " \033[38;5;205m0) 退出\033[0m\n"
+printf "请选择 [0-2]: "
+read_tty FIELD
+case "$FIELD" in
+1) change_port "$_f" "$TAG";;
+2) change_password "$_f" "$TAG" ".users[0].password";;
+0) return;;
+*) echo "无效选择"; return;;
+esac
+;;
+socks)
 printf " \033[38;5;208m1)\033[0m 端口\033[0m\n"
 printf " \033[38;5;208m2)\033[0m 密码\033[0m\n"
 printf " \033[38;5;205m0) 退出\033[0m\n"
