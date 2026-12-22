@@ -1,5 +1,5 @@
 #!/bin/sh
-# sing-box 1.14.8 一键搭建脚本
+# sing-box 1.14.10 一键搭建脚本
 # 节点: VLESS Reality + Hysteria2 + TUIC + AnyTLS (自签证书)
 # 可选: Shadowsocks (aes-256-gcm), 跑完 4 节点后询问, 回车默认不装, 输入 y 安装
 # 兼容: Ubuntu / Debian / CentOS / Alpine / Arch 等 (systemd / OpenRC / 无 init)
@@ -8,7 +8,7 @@
 # 端口: 运行时逐个询问, 直接回车 = 随机端口
 set -e
 
-SINGBOX_VERSION="1.14.8"
+SINGBOX_VERSION="1.14.10"
 INSTALL_DIR="/opt/sing-box-nodes"
 CONF_DIR="$INSTALL_DIR/conf"
 BIN="/usr/local/bin/sing-box"
@@ -993,7 +993,11 @@ _pname=$(proto_name "$_type")
 if [ "$_type" = "shadowsocks" ] && [ "$(jq -r '.method' "$_f")" = "2022-blake3-aes-256-gcm" ]; then
 _pname="Shadowsocks 2022"
 fi
+if [ "$_type" = "hysteria2" ] && _r=$(hop_range "$_tag"); then
+printf ' \033[38;5;208m%s)\033[0m %s (%s, 端口 %s, 跳跃 %s-%s)\n' "$_i" "$_tag" "$_pname" "$_port" "${_r%% *}" "${_r##* }"
+else
 printf ' \033[38;5;208m%s)\033[0m %s (%s, 端口 %s)\n' "$_i" "$_tag" "$_pname" "$_port"
+fi
 done
 }
 
@@ -1270,6 +1274,186 @@ jq "$@" "$_f" > "$_f.tmp" || { rm -f "$_f.tmp"; return 1; }
 mv "$_f.tmp" "$_f"
 }
 
+# ---------- Hy2 端口跳跃 ----------
+# 跳跃范围存 sidecar 文件 conf/<tag>.hop (内容: "起 止"), 不进碎片 JSON (sing-box 入站不支持范围)
+# 服务端靠防火墙把跳跃段 UDP 重定向到主端口; 规则由 hop_apply_all 按 sidecar 全量重建
+hop_range() {
+# $1=tag, 有跳跃时输出 "起 止", 无输出返回 1
+[ -f "$CONF_DIR/$1.hop" ] || return 1
+read -r _hs _he < "$CONF_DIR/$1.hop" || return 1
+case "$_hs$_he" in *[!0-9]*|"") return 1;; esac
+echo "$_hs $_he"
+}
+
+hop_conflict() {
+# $1=起 $2=止 $3=本节点主端口 $4=本节点 tag(可空); 与现有节点端口/跳跃段冲突返回 0
+for _f in "$CONF_DIR"/*.json; do
+[ -f "$_f" ] || continue
+_t=$(basename "$_f" .json)
+[ "$_t" = "$4" ] && continue
+_p=$(jq -r '.listen_port' "$_f")
+if [ "$_p" -ge "$1" ] && [ "$_p" -le "$2" ]; then
+echo "跳跃段 $1-$2 包含已有节点 $_t 的端口 $_p" >&2
+return 0
+fi
+done
+# 跳跃段重叠再查一遍
+for _h in "$CONF_DIR"/*.hop; do
+[ -f "$_h" ] || continue
+_t=$(basename "$_h" .hop)
+[ "$_t" = "$4" ] && continue
+read -r _os _oe < "$_h" || continue
+case "$_os$_oe" in *[!0-9]*|"") continue;; esac
+if [ "$_os" -le "$HOP_END_TMP" ] && [ "$_oe" -ge "$HOP_START_TMP" ]; then
+echo "跳跃段 $HOP_START_TMP-$HOP_END_TMP 与已有节点 $_t 的跳跃段 $_os-$_oe 重叠" >&2
+return 0
+fi
+done
+return 1
+}
+
+ask_hop() {
+# $1=主端口 $2=tag(可空); 询问是否开启端口跳跃, 结果存 HOP_START/HOP_END (空=不开)
+HOP_START=""
+HOP_END=""
+printf "是否开启端口跳跃? [y/N] (直接回车=不开): " >&2
+read_tty _ans
+case "$_ans" in y|Y) ;; *) return;; esac
+_def_end=$(($1 + 1000))
+[ "$_def_end" -gt 65535 ] && _def_end=65535
+while true; do
+printf "请输入跳跃范围 (格式 起-止, 直接回车=%s-%s): " "$1" "$_def_end" >&2
+read_tty _in
+[ -z "$_in" ] && _in="$1-$_def_end"
+case "$_in" in
+*-*) _s=${_in%%-*}; _e=${_in##*-};;
+*) echo " 格式应为 起-止, 如 $1-$_def_end" >&2; continue;;
+esac
+case "$_s$_e" in *[!0-9]*|"") echo " 范围必须是数字" >&2; continue;; esac
+if [ "$_s" -lt 1 ] || [ "$_e" -gt 65535 ] || [ "$_s" -ge "$_e" ]; then
+echo " 范围不合法 (1-65535 且起<止)" >&2; continue
+fi
+if [ "$1" -lt "$_s" ] || [ "$1" -gt "$_e" ]; then
+echo " 跳跃段必须包含主端口 $1" >&2; continue
+fi
+HOP_START_TMP="$_s"; HOP_END_TMP="$_e"
+if hop_conflict "$_s" "$_e" "$1" "$2"; then
+continue
+fi
+HOP_START="$_s"
+HOP_END="$_e"
+echo "提示: NAT 机器请确认跳跃段在服务商映射的端口段内, 否则段外端口进不来" >&2
+return
+done
+}
+
+hop_fw_backend() {
+# 输出 iptables 或 nft, 都没有输出空
+if command -v iptables >/dev/null 2>&1; then echo "iptables";
+elif command -v nft >/dev/null 2>&1; then echo "nft"; fi
+}
+
+hop_clear_rules() {
+# 清掉本脚本加的全部跳跃规则 (iptables 按 comment 匹配, nft 删自有表)
+if command -v iptables >/dev/null 2>&1; then
+for _ipt in iptables ip6tables; do
+command -v "$_ipt" >/dev/null 2>&1 || continue
+while _line=$("$_ipt" -t nat -S PREROUTING 2>/dev/null | grep -m1 'singbox-hop'); do
+# -A PREROUTING ... -> -D PREROUTING ...
+_del=$(printf '%s' "$_line" | sed 's/^-A /-D /')
+# shellcheck disable=SC2086
+"$_ipt" -t nat $_del 2>/dev/null || break
+done
+done
+fi
+if command -v nft >/dev/null 2>&1; then
+nft delete table inet singbox_hop 2>/dev/null || true
+fi
+}
+
+hop_apply_all() {
+# 按全部 sidecar 重建跳跃规则; 无跳跃节点时只清理。失败只警告不中断 (节点本身可用)
+hop_clear_rules
+_any=""
+for _h in "$CONF_DIR"/*.hop; do [ -f "$_h" ] && _any=1; done
+if [ -z "$_any" ]; then
+hop_persist_remove
+return 0
+fi
+_backend=$(hop_fw_backend)
+if [ -z "$_backend" ]; then
+warn "未找到 iptables/nft, 端口跳跃规则未生效 (请安装 iptables 或 nftables 后重新添加/更改节点)"
+return 1
+fi
+if [ "$_backend" = "nft" ]; then
+nft add table inet singbox_hop 2>/dev/null
+nft add chain inet singbox_hop prerouting '{ type nat hook prerouting priority -100; }' 2>/dev/null
+fi
+for _h in "$CONF_DIR"/*.hop; do
+[ -f "$_h" ] || continue
+_t=$(basename "$_h" .hop)
+[ -f "$CONF_DIR/$_t.json" ] || continue
+read -r _s _e < "$_h" || continue
+case "$_s$_e" in *[!0-9]*|"") continue;; esac
+_main=$(jq -r '.listen_port' "$CONF_DIR/$_t.json")
+if [ "$_backend" = "iptables" ]; then
+for _ipt in iptables ip6tables; do
+command -v "$_ipt" >/dev/null 2>&1 || continue
+"$_ipt" -t nat -A PREROUTING -p udp --dport "$_s:$_e" -m comment --comment "singbox-hop-$_t" -j REDIRECT --to-ports "$_main" 2>/dev/null \
+|| warn "跳跃规则添加失败 ($_ipt $_s-$_e -> $_main)"
+done
+else
+nft add rule inet singbox_hop prerouting udp dport "$_s-$_e" redirect to ":$_main" comment "\"singbox-hop-$_t\"" 2>/dev/null \
+|| warn "跳跃规则添加失败 (nft $_s-$_e -> $_main)"
+fi
+done
+hop_persist_install
+}
+
+hop_persist_install() {
+# 开机恢复: systemd oneshot / openrc local.d, 都调 sb hop-apply 按 sidecar 重建
+case "$INIT" in
+systemd)
+cat > /etc/systemd/system/singbox-hop.service <<'UEOF'
+[Unit]
+Description=sing-box Hy2 port hopping rules
+After=network-pre.target
+Before=network.target sing-box-nodes.service
+Wants=network-pre.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/sb hop-apply
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
+UEOF
+systemctl daemon-reload 2>/dev/null || true
+systemctl enable singbox-hop.service >/dev/null 2>&1 || true
+;;
+openrc)
+mkdir -p /etc/local.d
+printf '#!/bin/sh\n/usr/local/bin/sb hop-apply\n' > /etc/local.d/singbox-hop.start
+chmod +x /etc/local.d/singbox-hop.start
+rc-update add local default >/dev/null 2>&1 || true
+;;
+esac
+}
+
+hop_persist_remove() {
+case "$INIT" in
+systemd)
+systemctl disable singbox-hop.service >/dev/null 2>&1 || true
+rm -f /etc/systemd/system/singbox-hop.service
+systemctl daemon-reload 2>/dev/null || true
+;;
+openrc)
+rm -f /etc/local.d/singbox-hop.start
+;;
+esac
+}
+
 # ---------- 打印单条节点链接 ----------
 print_link() {
 # $1=tag (碎片文件名去掉.json)
@@ -1291,7 +1475,12 @@ echo "vless://${_uuid}@${HOST_B}:${_port}?encryption=none&flow=xtls-rprx-vision&
 ;;
 hysteria2)
 _pass=$(jq -r '.users[0].password' "$_f")
+if _r=$(hop_range "$1"); then
+_hs=${_r%% *}; _he=${_r##* }
+echo "hysteria2://${_pass}@${HOST_B}:${_port}?insecure=1&sni=${SNI}&mport=${_hs}-${_he}#$1"
+else
 echo "hysteria2://${_pass}@${HOST_B}:${_port}?insecure=1&sni=${SNI}#$1"
+fi
 ;;
 tuic)
 _uuid=$(jq -r '.users[0].uuid' "$_f")
@@ -1353,8 +1542,14 @@ jq -n --arg tag "$1" --arg server "$HOST" --argjson port "$_port" --arg uuid "$_
 ;;
 hysteria2)
 _pass=$(jq -r '.users[0].password' "$_f")
+if _r=$(hop_range "$1"); then
+_hs=${_r%% *}; _he=${_r##* }
+jq -n --arg tag "$1" --arg server "$HOST" --arg ports "${_hs}:${_he}" --arg pass "$_pass" --arg sni "$SNI" \
+'{tag: $tag, type: "hysteria2", server: $server, server_ports: [$ports], hop_interval: "30s", password: $pass, tls: {enabled: true, server_name: $sni, insecure: true, alpn: ["h3"]}}' | sed 's/^/    /; $s/$/,/'
+else
 jq -n --arg tag "$1" --arg server "$HOST" --argjson port "$_port" --arg pass "$_pass" --arg sni "$SNI" \
 '{tag: $tag, type: "hysteria2", server: $server, server_port: $port, password: $pass, tls: {enabled: true, server_name: $sni, insecure: true, alpn: ["h3"]}}' | sed 's/^/    /; $s/$/,/'
+fi
 ;;
 tuic)
 _uuid=$(jq -r '.users[0].uuid' "$_f")
@@ -1395,6 +1590,30 @@ jq -n --arg tag "$1" --arg server "$HOST" --argjson port "$_port" --arg psk "$_p
 esac
 }
 
+print_clash_yaml() {
+# $1=tag; 仅 Hy2 跳跃节点打印 Clash (mihomo) 格式
+_f="$CONF_DIR/$1.json"
+[ -f "$_f" ] || return
+[ "$(jq -r '.type' "$_f")" = "hysteria2" ] || return
+_r=$(hop_range "$1") || return
+_hs=${_r%% *}; _he=${_r##* }
+_pass=$(jq -r '.users[0].password' "$_f")
+_port=$(jq -r '.listen_port' "$_f")
+cat <<EOF
+  - name: "$1"
+    type: hysteria2
+    server: $HOST
+    port: $_port
+    ports: "${_hs}-${_he}"
+    hop-interval: 30
+    password: "$_pass"
+    sni: $SNI
+    skip-cert-verify: true
+    alpn:
+      - h3
+EOF
+}
+
 print_all_links() {
 # 按固定协议顺序打印全部节点, 排版与首次安装一致 (标签+空行+分隔线)
 echo ""
@@ -1416,9 +1635,20 @@ echo "=================================================="
 # ---------- 更改用的小函数 ----------
 change_port() {
 # $1=碎片文件 $2=tag
+_oldport=$(jq -r '.listen_port' "$1")
 NEWPORT=$(ask_port "新端口")
 jq_set "$1" --argjson p "$NEWPORT" '.listen_port = $p' || die "修改失败"
 echo "$2 端口改为 $NEWPORT" >> "$INSTALL_DIR/info.txt"
+if _r=$(hop_range "$2"); then
+_hs=${_r%% *}; _he=${_r##* }
+_span=$((_he - _hs))
+_nhs=$NEWPORT
+_nhe=$((NEWPORT + _span))
+[ "$_nhe" -gt 65535 ] && _nhe=65535
+printf '%s %s\n' "$_nhs" "$_nhe" > "$CONF_DIR/$2.hop"
+echo "$2 端口跳跃改为 $_nhs-$_nhe" >> "$INSTALL_DIR/info.txt"
+echo "端口跳跃段已同步平移: $_nhs-$_nhe"
+fi
 }
 
 change_uuid() {
@@ -1579,9 +1809,15 @@ echo " ShortID: $SID"
 } >> "$INSTALL_DIR/info.txt"
 ;;
 hy2)
+ask_hop "$PORT" "$TAG"
 PASS=$(openssl rand -hex 12)
 write_frag_hy2 "$TAG" "$PORT" "$PASS"
+if [ -n "$HOP_START" ]; then
+printf '%s %s\n' "$HOP_START" "$HOP_END" > "$CONF_DIR/$TAG.hop"
+echo "Hysteria2: 端口 $PORT, 密码 $PASS, 端口跳跃 $HOP_START-$HOP_END" >> "$INSTALL_DIR/info.txt"
+else
 echo "Hysteria2: 端口 $PORT, 密码 $PASS" >> "$INSTALL_DIR/info.txt"
+fi
 ;;
 tuic)
 UUID=$(cat /proc/sys/kernel/random/uuid)
@@ -1668,6 +1904,7 @@ fi
 else
 assemble_config
 restart_service
+[ "$PROTO" = "hy2" ] && hop_apply_all
 fi
 echo ""
 echo "==================== 添加完成 ===================="
@@ -1676,6 +1913,11 @@ if [ "$(jq -r '.type' "$CONF_DIR/$TAG.json")" != "direct" ]; then
 echo ""
 echo "sing-box 客户端格式:"
 print_client_json "$TAG"
+if hop_range "$TAG" >/dev/null; then
+echo ""
+echo "Clash 客户端格式:"
+print_clash_yaml "$TAG"
+fi
 fi
 echo "=================================================="
 }
@@ -1743,12 +1985,43 @@ esac
 hysteria2)
 printf " \033[38;5;208m1)\033[0m 端口\033[0m\n"
 printf " \033[38;5;208m2)\033[0m 密码\033[0m\n"
+if _r=$(hop_range "$TAG"); then
+printf " \033[38;5;208m3)\033[0m 端口跳跃 (当前 %s-%s)\033[0m\n" "${_r%% *}" "${_r##* }"
+else
+printf " \033[38;5;208m3)\033[0m 端口跳跃 (当前未开启)\033[0m\n"
+fi
 printf " \033[38;5;205m0) 退出\033[0m\n"
-printf "请选择 [0-2]: "
+printf "请选择 [0-3]: "
 read_tty FIELD
 case "$FIELD" in
 1) change_port "$_f" "$TAG";;
 2) change_password "$_f" "$TAG" ".users[0].password";;
+3)
+if hop_range "$TAG" >/dev/null; then
+printf "已开启端口跳跃, 输入 y 关闭, 直接回车=重新设置范围: "
+read_tty _hopans
+case "$_hopans" in
+y|Y)
+rm -f "$CONF_DIR/$TAG.hop"
+echo "$TAG 端口跳跃已关闭" >> "$INSTALL_DIR/info.txt"
+echo "端口跳跃已关闭"
+;;
+*)
+ask_hop "$_port" "$TAG"
+if [ -n "$HOP_START" ]; then
+printf '%s %s\n' "$HOP_START" "$HOP_END" > "$CONF_DIR/$TAG.hop"
+echo "$TAG 端口跳跃改为 $HOP_START-$HOP_END" >> "$INSTALL_DIR/info.txt"
+fi
+;;
+esac
+else
+ask_hop "$_port" "$TAG"
+if [ -n "$HOP_START" ]; then
+printf '%s %s\n' "$HOP_START" "$HOP_END" > "$CONF_DIR/$TAG.hop"
+echo "$TAG 端口跳跃开启 $HOP_START-$HOP_END" >> "$INSTALL_DIR/info.txt"
+fi
+fi
+;;
 0) return;;
 *) echo "无效选择"; return;;
 esac
@@ -1860,6 +2133,7 @@ esac
 
 assemble_config
 restart_service
+[ "$_type" = "hysteria2" ] && hop_apply_all
 get_host
 echo ""
 echo "==================== 更改完成 ===================="
@@ -1894,6 +2168,11 @@ if [ "$(jq -r '.type' "$CONF_DIR/$TAG.json")" != "direct" ]; then
 echo ""
 echo "sing-box 客户端格式:"
 print_client_json "$TAG"
+if hop_range "$TAG" >/dev/null; then
+echo ""
+echo "Clash 客户端格式:"
+print_clash_yaml "$TAG"
+fi
 fi
 ;;
 esac
@@ -1928,10 +2207,11 @@ case "$CONFIRM" in
 y|Y);;
 *) echo "已取消"; return;;
 esac
-rm -f "$_f" "$CONF_DIR/$TAG.pub"
+rm -f "$_f" "$CONF_DIR/$TAG.pub" "$CONF_DIR/$TAG.hop"
 echo "$TAG ($(proto_name "$_type"), 端口 $_port) 已删除" >> "$INSTALL_DIR/info.txt"
 assemble_config
 restart_service
+[ "$_type" = "hysteria2" ] && hop_apply_all
 echo "已删除 $TAG"
 }
 
@@ -2305,6 +2585,8 @@ crontab -l 2>/dev/null | grep -v "$INSTALL_DIR/config.json" | crontab - 2>/dev/n
 fi
 ;;
 esac
+hop_clear_rules
+hop_persist_remove
 rm -f "$BIN"
 rm -rf "$INSTALL_DIR"
 rm -f /usr/local/bin/sb /usr/local/bin/sing-box-nodes
@@ -2473,9 +2755,13 @@ case "$CHOICE" in
 esac
 }
 
+if [ "$1" = "hop-apply" ]; then
+hop_apply_all
+exit 0
+fi
+
 check_script_update
 show_menu
-
 SB_EOF
 chmod +x /usr/local/bin/sb
 ln -sf /usr/local/bin/sb /usr/local/bin/sing-box-nodes 2>/dev/null || true
